@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PayLink — escrow payment links on Aevum</title>
+<style>
+  :root{--bg:#0c1118;--card:#141c28;--line:#24314a;--text:#e8eef7;--muted:#93a4bd;--accent:#3fa7ff;--ok:#2fbf71;--warn:#ffb020}
+  *{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  header{display:flex;justify-content:space-between;align-items:center;padding:18px 28px;border-bottom:1px solid var(--line)}
+  .brand{font-size:22px;font-weight:800;letter-spacing:.2px}.brand span{color:var(--accent)}
+  .sub{color:var(--muted);font-size:13px;margin-top:2px}
+  main{max-width:880px;margin:32px auto;padding:0 20px 60px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;margin-bottom:20px}
+  h2{margin:0 0 6px;font-size:18px} p{color:var(--muted);line-height:1.55}
+  label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+  input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0e1622;color:var(--text);font-size:15px}
+  button{background:var(--accent);color:#04101f;border:0;border-radius:10px;padding:12px 18px;font-weight:700;cursor:pointer;font-size:15px}
+  button.secondary{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .row{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}
+  .kv{display:grid;grid-template-columns:150px 1fr;gap:8px 16px;margin-top:14px;font-size:14px}
+  .kv div:nth-child(odd){color:var(--muted)} .mono{font-family:ui-monospace,Menlo,monospace;word-break:break-all}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#1d2c44;color:var(--accent)}
+  .badge.ok{background:#123324;color:var(--ok)} .badge.warn{background:#3a2c10;color:var(--warn)}
+  #log{white-space:pre-wrap;font-size:13px;color:var(--muted);margin-top:16px;line-height:1.6}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <div><div class="brand">Pay<span>Link</span></div>
+  <div class="sub">Escrow payment links for small sellers · tUSD8 on QDay Aevum testnet (44005)</div></div>
+  <button id="connectBtn">Connect wallet</button>
+</header>
+<main>
+  <section class="card" id="viewCard" hidden>
+    <h2>Payment link <span class="badge" id="statusBadge">…</span></h2>
+    <p id="memoText"></p>
+    <div class="kv" id="linkKv"></div>
+    <div class="row" id="actionRow"></div>
+  </section>
+
+  <section class="card">
+    <h2>Create a payment link</h2>
+    <p>You are the seller. Share the link; the buyer pays into escrow, you deliver, the buyer
+       confirms and the tUSD8 releases to you. If you miss the deadline, the buyer reclaims.</p>
+    <label>Amount (tUSD8)</label><input id="amount" type="number" min="0" step="0.000001" placeholder="25">
+    <label>Order memo</label><input id="memo" type="text" placeholder="500 visiting cards, delivery in 3 days">
+    <label>Deadline (days from now)</label><input id="days" type="number" min="1" value="7">
+    <div class="row"><button id="createBtn">Create link</button></div>
+    <div id="shareBox"></div>
+  </section>
+
+  <section class="card">
+    <h2>Open a link by ID</h2>
+    <label>Link ID</label><input id="openId" type="number" min="1" placeholder="1">
+    <div class="row"><button class="secondary" id="openBtn">View link</button></div>
+    <div id="log"></div>
+  </section>
+  <p style="font-size:13px">Testnet only — tUSD8 has no monetary value. Need test tokens?
+     Claim from the <a href="https://faucet.qday.info" target="_blank" rel="noreferrer">QDay faucet</a>
+     or the QDay Discord <span class="mono">/faucet</span> command.
+     Explorer: <a href="https://explorer-test.qday.info" target="_blank" rel="noreferrer">explorer-test.qday.info</a></p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script>
+const CHAIN_ID = 44005, RPC = "https://rpc-test.qday.info";
+const TUSD8 = "0x456569838f1d43009A91ebA4263147Afd7233483";
+const ESCROW = "0x27E53307E858E1067Be798d90FF429f646a73f94"; // PayLinkEscrow on Aevum testnet (44005)
+const ESCROW_ABI = [
+  "function createLink(uint256 amount, bytes32 memoHash, uint64 expiry) returns (uint256)",
+  "function pay(uint256 id)", "function markDelivered(uint256 id)",
+  "function confirmRelease(uint256 id)", "function claimAfterExpiry(uint256 id)",
+  "function refund(uint256 id)", "function reclaimExpired(uint256 id)", "function cancel(uint256 id)",
+  "function getLink(uint256 id) view returns (tuple(address seller,address buyer,uint256 amount,bytes32 memoHash,uint64 expiry,bool delivered,uint8 status))",
+  "event LinkCreated(uint256 indexed id, address indexed seller, uint256 amount, bytes32 memoHash, uint64 expiry)"
+];
+const ERC20_ABI = ["function approve(address spender,uint256 amount) returns (bool)",
+  "function allowance(address owner,address spender) view returns (uint256)",
+  "function balanceOf(address owner) view returns (uint256)"];
+const STATUS = ["Not found","Awaiting payment","Paid — in escrow","Released to seller","Refunded to buyer","Cancelled"];
+const $ = id => document.getElementById(id);
+const log = m => { $("log").textContent += m + "\n"; };
+let signer = null, account = null;
+const readProvider = new ethers.JsonRpcProvider(RPC);
+const readEscrow = () => new ethers.Contract(ESCROW, ESCROW_ABI, readProvider);
+const writeEscrow = () => new ethers.Contract(ESCROW, ESCROW_ABI, signer);
+
+async function connect() {
+  if (!window.ethereum) { alert("No injected wallet found. Install MetaMask or Bitget Wallet."); return; }
+  const provider = new ethers.BrowserProvider(window.ethereum);
+  try { await provider.send("wallet_switchEthereumChain", [{ chainId: "0xABE5" }]); }
+  catch (e) {
+    if (e.code === 4902) await provider.send("wallet_addEthereumChain", [{
+      chainId: "0xABE5", chainName: "QDay Aevum", rpcUrls: [RPC],
+      nativeCurrency: { name: "tQDAY", symbol: "tQDAY", decimals: 18 },
+      blockExplorerUrls: ["https://explorer-test.qday.info"] }]);
+    else throw e;
+  }
+  signer = await provider.getSigner();
+  account = await signer.getAddress();
+  $("connectBtn").textContent = account.slice(0, 6) + "…" + account.slice(-4);
+  log("Connected " + account + " on Aevum testnet");
+  const id = new URLSearchParams(location.search).get("id");
+  if (id) showLink(BigInt(id));
+}
+$("connectBtn").onclick = () => connect().catch(e => log("Connect failed: " + (e.shortMessage || e.message)));
+
+$("createBtn").onclick = async () => {
+  try {
+    if (!signer) await connect();
+    const amount = ethers.parseUnits($("amount").value || "0", 6);
+    const memo = $("memo").value.trim();
+    const expiry = Math.floor(Date.now() / 1000) + Number($("days").value || 7) * 86400;
+    const memoHash = ethers.keccak256(ethers.toUtf8Bytes(memo));
+    const tx = await writeEscrow().createLink(amount, memoHash, expiry);
+    log("Creating link… tx " + tx.hash);
+    const receipt = await tx.wait();
+    let id = null;
+    for (const l of receipt.logs) {
+      try { const p = writeEscrow().interface.parseLog(l); if (p && p.name === "LinkCreated") id = p.args.id; } catch {}
+    }
+    const url = location.origin + location.pathname + "?id=" + id + "&memo=" + encodeURIComponent(memo);
+    $("shareBox").innerHTML = '<label>Share this link with your buyer</label><input readonly value="' + url + '" onclick="this.select()">';
+    log("Link #" + id + " created.");
+    showLink(id);
+  } catch (e) { log("Create failed: " + (e.shortMessage || e.message)); }
+};
+
+async function act(label, fn) {
+  try { if (!signer) await connect(); const tx = await fn(); log(label + "… tx " + tx.hash); await tx.wait(); log(label + " confirmed."); }
+  catch (e) { log(label + " failed: " + (e.shortMessage || e.message)); }
+}
+
+async function showLink(id) {
+  const l = await readEscrow().getLink(id);
+  $("viewCard").hidden = false;
+  const memo = new URLSearchParams(location.search).get("memo") || "";
+  const memoOk = memo && ethers.keccak256(ethers.toUtf8Bytes(memo)) === l.memoHash;
+  $("memoText").textContent = memo ? (memoOk ? "Order: " + memo : "Memo in URL does not match on-chain hash — be careful.") : "";
+  const badge = $("statusBadge");
+  badge.textContent = "Link #" + id + " · " + STATUS[Number(l.status)] + (l.delivered ? " · delivered" : "");
+  badge.className = "badge" + (Number(l.status) === 3 ? " ok" : Number(l.status) === 2 ? " warn" : "");
+  $("linkKv").innerHTML =
+    "<div>Amount</div><div>" + ethers.formatUnits(l.amount, 6) + " tUSD8</div>" +
+    "<div>Seller</div><div class='mono'>" + l.seller + "</div>" +
+    "<div>Buyer</div><div class='mono'>" + (l.buyer === ethers.ZeroAddress ? "—" : l.buyer) + "</div>" +
+    "<div>Deadline</div><div>" + new Date(Number(l.expiry) * 1000).toLocaleString() + "</div>" +
+    "<div>Escrow contract</div><div class='mono'><a target='_blank' rel='noreferrer' href='https://explorer-test.qday.info/address/" + ESCROW + "'>" + ESCROW + "</a></div>";
+  const row = $("actionRow"); row.innerHTML = "";
+  const add = (label, fn, secondary) => {
+    const b = document.createElement("button"); b.textContent = label;
+    if (secondary) b.className = "secondary";
+    b.onclick = async () => { await act(label, fn); showLink(id); };
+    row.appendChild(b);
+  };
+  const me = (account || "").toLowerCase();
+  const isSeller = me === l.seller.toLowerCase(), isBuyer = me === l.buyer.toLowerCase();
+  const expired = Date.now() / 1000 > Number(l.expiry);
+  if (Number(l.status) === 1 && !isSeller) add("Approve + pay into escrow", async () => {
+    const token = new ethers.Contract(TUSD8, ERC20_ABI, signer);
+    const allowance = await token.allowance(account, ESCROW);
+    if (allowance < l.amount) { const a = await token.approve(ESCROW, l.amount); log("Approving tUSD8… tx " + a.hash); await a.wait(); }
+    return writeEscrow().pay(id);
+  });
+  if (Number(l.status) === 1 && isSeller) add("Cancel link", () => writeEscrow().cancel(id), true);
+  if (Number(l.status) === 2 && isSeller && !l.delivered) add("Mark delivered", () => writeEscrow().markDelivered(id));
+  if (Number(l.status) === 2 && isBuyer) add("Confirm receipt — release", () => writeEscrow().confirmRelease(id));
+  if (Number(l.status) === 2 && isSeller) add("Refund buyer", () => writeEscrow().refund(id), true);
+  if (Number(l.status) === 2 && isBuyer && !l.delivered && expired) add("Reclaim (deadline missed)", () => writeEscrow().reclaimExpired(id), true);
+  if (Number(l.status) === 2 && isSeller && l.delivered && expired) add("Claim (buyer silent)", () => writeEscrow().claimAfterExpiry(id), true);
+  if (!account) { const p = document.createElement("p"); p.textContent = "Connect your wallet to act on this link."; row.appendChild(p); }
+}
+$("openBtn").onclick = () => showLink(BigInt($("openId").value)).catch(e => log("View failed: " + (e.shortMessage || e.message)));
+const startId = new URLSearchParams(location.search).get("id");
+if (startId && ESCROW !== ethers.ZeroAddress) showLink(BigInt(startId)).catch(e => log("View failed: " + (e.shortMessage || e.message)));
+</script>
+</body>
+</html>

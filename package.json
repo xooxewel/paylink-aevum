@@ -1,0 +1,25 @@
+{
+  "name": "paylink-aevum",
+  "version": "1.0.0",
+  "description": "Escrow payment links for small sellers, settled in tUSD8 on QDay Aevum testnet",
+  "main": "index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "compile": "node scripts/compile.js",
+    "test": "node scripts/compile.js && node test/paylink.test.js",
+    "deploy": "node scripts/deploy.js",
+    "e2e": "node scripts/e2e.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "ethers": "^6.17.0",
+    "solc": "^0.8.26"
+  },
+  "devDependencies": {
+    "ganache": "^7.9.2"
+  }
+}

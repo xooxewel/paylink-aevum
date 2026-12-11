@@ -1,0 +1,9 @@
+{
+  "network": "QDay Aevum Testnet",
+  "chainId": 44005,
+  "escrow": "0x27E53307E858E1067Be798d90FF429f646a73f94",
+  "token": "0x456569838f1d43009A91ebA4263147Afd7233483",
+  "deployTx": "0xfe1069f11ae0b740cbcfec42acf6611c6473841386371c7c102d1b1e603a75a6",
+  "deployBlock": 5375303,
+  "deployer": "0xB8816E6425ff448f1364d6eC415FD7Ac42cE27ad"
+}
