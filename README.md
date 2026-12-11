@@ -35,7 +35,7 @@ State machine: `Created → Paid → Released / Refunded` (or `Created → Cance
 | Piece | What |
 |---|---|
 | `contracts/PayLinkEscrow.sol` | The escrow. One contract, one token (tUSD8), reentrancy-guarded, checks-effects-interactions, Shanghai EVM. |
-| `web/index.html` | The whole app: one static file, ethers.js via CDN. Runs on GitHub Pages or any static host; also works opened locally. Connects an injected wallet, adds/switches to Aevum testnet, creates links, and shows role-aware actions (pay / mark delivered / confirm / refund / reclaim). |
+| `web/index.html` | The whole app: one static file, ethers.js via CDN. Runs on any static host; also works opened locally. Connects an injected wallet, adds/switches to Aevum testnet, creates links, and shows role-aware actions (pay / mark delivered / confirm / refund / reclaim). |
 | `scripts/deploy.js` | Deploys the escrow to Aevum testnet from a throwaway testnet wallet. |
 | `scripts/e2e.js` | Runs the full create → approve → pay → deliver → release flow with two throwaway wallets and prints every tx hash. |
 | `test/paylink.test.js` | 17 local tests (ganache + a mock tUSD8): happy path, refund, expiry reclaim, seller claim, double-pay rejection, wrong-actor rejection, cancel, zero-amount rejection. |
@@ -67,9 +67,14 @@ npm install
 npm test          # compile (Shanghai) + 17 local tests
 ```
 
-Try the demo: open `web/index.html` in a browser with MetaMask/Bitget Wallet, connect,
-and it will add/switch to Aevum testnet. Create a link, open it in a second wallet, pay,
-mark delivered from the seller wallet, confirm from the buyer wallet.
+Live demo: https://cdn.statically.io/gh/xooxewel/paylink-aevum/main/web/index.html
+(served from this public repo via CDN because the account's GitHub Pages user
+site carries a custom domain that redirects project pages).
+
+Try the demo: open the live demo above (or `web/index.html` locally) in a browser
+with MetaMask/Bitget Wallet, connect, and it will add/switch to Aevum testnet.
+Create a link, open it in a second wallet, pay, mark delivered from the seller
+wallet, confirm from the buyer wallet.
 
 Deploy your own escrow (throwaway testnet wallet only — never a real key):
 

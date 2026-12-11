@@ -25,7 +25,7 @@ escrow releases. If the seller never delivers by the deadline, the buyer reclaim
 full. If the buyer goes silent after delivery, the seller claims after the deadline.
 The seller can refund any time before release, and unpaid links can be cancelled.
 
-The whole app is one static HTML file (ethers.js via CDN) that runs on GitHub Pages:
+The whole app is one static HTML file (ethers.js via CDN) that runs from any static host:
 connect wallet, auto-add/switch to Aevum testnet (44005), create a link, share it, and
 both sides get role-aware actions on the same page. The contract is a single
 reentrancy-guarded Solidity file with an event for every state transition, compiled for
@@ -38,7 +38,9 @@ static frontend, Node.js deploy/e2e scripts, ganache local tests.
 
 ## Links
 - GitHub repo: https://github.com/xooxewel/paylink-aevum
-- Live demo: https://xooxewel.github.io/paylink-aevum/
+- Live demo: https://cdn.statically.io/gh/xooxewel/paylink-aevum/main/web/index.html
+  (served from the public repo via CDN because the account's GitHub Pages user
+  site carries a custom domain that redirects project pages)
 - Escrow contract (Aevum testnet 44005): 0x27E53307E858E1067Be798d90FF429f646a73f94
   Explorer: https://explorer-test.qday.info/address/0x27E53307E858E1067Be798d90FF429f646a73f94
 - Deploy tx: https://explorer-test.qday.info/tx/0xfe1069f11ae0b740cbcfec42acf6611c6473841386371c7c102d1b1e603a75a6
@@ -54,6 +56,6 @@ static frontend, Node.js deploy/e2e scripts, ganache local tests.
 - [ ] Submitted before 11 Dec 2026 08:00 UTC
 - [x] Repo public, opens logged-out, MIT license
 - [x] No private keys / .env in repo or history
-- [ ] Demo link works without logging in
+- [x] Demo link works without logging in
 - [x] Contract + payments on Aevum testnet 44005, tx hashes listed
 - [x] Solo entry — team member registered on DoraHacks
