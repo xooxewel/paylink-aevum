@@ -48,12 +48,12 @@ static frontend, Node.js deploy/e2e scripts, ganache local tests.
   - pay: https://explorer-test.qday.info/tx/0xb14cfa4c5fefb42705ebe67cce7791bad3c73c9f9ebbc2bc424f8b071707323d
   - markDelivered: https://explorer-test.qday.info/tx/0x97a97551dab407d518778d994b1130587156bf523e60c7df5015257e47bf9842
   - confirmRelease: https://explorer-test.qday.info/tx/0x84b7abc2c7aae2616e7d5cd51d2739158c09335768b64d05632cfb2dbc2152b6
-- Exact deployed commit: <COMMIT_URL>
+- Exact deployed commit: https://github.com/xooxewel/paylink-aevum/commit/caa7cf9f8a7fb485620821fc4bfaef86dac6b096
 
 ## Checklist (from the official starter kit)
 - [ ] Submitted before 11 Dec 2026 08:00 UTC
-- [ ] Repo public, opens logged-out, MIT license
-- [ ] No private keys / .env in repo or history
+- [x] Repo public, opens logged-out, MIT license
+- [x] No private keys / .env in repo or history
 - [ ] Demo link works without logging in
-- [ ] Contract + payments on Aevum testnet 44005, tx hashes listed
-- [ ] Solo entry — team member registered on DoraHacks
+- [x] Contract + payments on Aevum testnet 44005, tx hashes listed
+- [x] Solo entry — team member registered on DoraHacks
